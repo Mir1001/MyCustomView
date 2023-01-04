@@ -22,7 +22,7 @@
         android:layout_width="120dp"
         android:layout_height="100dp"
         app:circleColor="@android:color/holo_red_dark"
-        app:circleLabel="Me"
+        app:circleLabel="Slow"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/button" />
@@ -30,7 +30,7 @@
         android:id="@+id/myClock2"
         android:layout_width="280dp"
         android:layout_height="250dp"
-        app:circleLabel="Me"
+        app:circleLabel="Fast"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/myClock1" />

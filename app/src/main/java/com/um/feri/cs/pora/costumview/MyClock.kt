@@ -47,8 +47,9 @@ class MyClock @JvmOverloads constructor(
 
     private var circlePaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var arcPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rec = RectF()
-    private val rec2 = RectF()
+    private var labelPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rec = RectF() //for arc
+    private val rec2 = RectF() //for indicator
 
     init {
         setAttribute(attrs!!)
@@ -62,6 +63,9 @@ class MyClock @JvmOverloads constructor(
         arcPaint.strokeWidth = 1f
         arcPaint.style = Paint.Style.FILL_AND_STROKE
         setTextSizeForWidth(arcPaint, indicatorW, "100")
+        labelPaint.style = Paint.Style.FILL_AND_STROKE
+        labelPaint.color = Color.GRAY
+        labelPaint.strokeWidth = 1f
     }
 
     private fun setAttribute(attrs: AttributeSet) {
@@ -72,13 +76,14 @@ class MyClock @JvmOverloads constructor(
         try {
             circleCol = a.getInteger(R.styleable.MyClock_circleColor, Color.BLACK) //0 is default
             circleLabel = a.getString(R.styleable.MyClock_circleLabel).toString()
+
         } finally {
             a.recycle()
         }
     }
 
     fun setUnitsOf60ByTime(updatedTime: Long): Boolean {
-        var unit = (updatedTime / speed % 60).toInt()
+        var unit = (updatedTime / (speed*indicator/100) % 60).toInt()
         if (unit > 60) unit = 60
         if (unit == units_of_60) return false
         units_of_60 = unit
@@ -113,35 +118,41 @@ class MyClock @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         val mMeasuredWidth: Int = getMeasuredWidth()
         val mMeasuredHeight: Int = getMeasuredHeight()
+        //calculate center
         val d = Math.min(mMeasuredWidth, mMeasuredHeight)
         val px = d / 2
         val py = d / 2
         val radius = Math.min(px, py) - 4
+        setTextSizeForWidth(labelPaint, radius, circleLabel)
         rec[(px - radius).toFloat(), (py - radius).toFloat(), (px + radius).toFloat()] = (py
                 + radius).toFloat()
-        if (units_of_60 < 60) // if not empty circle
+        if (units_of_60 < 60) // if not empty circle draw arc
             canvas.drawArc(
                 rec, (-90 + units_of_60 * 6).toFloat(), (
                         360 - units_of_60 * 6).toFloat(), true, arcPaint!!
             )
-        canvas.drawCircle(
+        canvas.drawCircle( //draw empty circle
             px.toFloat(),
             py.toFloat(),
             radius.toFloat(),
             circlePaint
-        ) //empty circle!
+        )
 
-        canvas.drawCircle(
+        canvas.drawCircle( //draw indicator circle
             (px + radius + 10 + indicatorW / 2).toFloat(), (d * indicator / 100).toFloat(),
             ((indicatorW - 5) / 2).toFloat(),
             arcPaint
-        ) //empty circle!
+        )
         rec2[(px + radius + 10).toFloat(), (py - radius).toFloat(), (px + radius + 10 + indicatorW).toFloat()] =
             (py + radius).toFloat()
-        canvas.drawRect(rec2, circlePaint)
-        canvas.drawText(
+        canvas.drawRect(rec2, circlePaint) //draw indicator space
+        canvas.drawText( //draw text indicator value percentage
             indicator.toString() + "", (px + radius + 12).toFloat(), py.toFloat(),
             arcPaint
+        )
+        canvas.drawText( //draw text indicator value percentage
+            circleLabel, px - radius.toFloat()/2, py.toFloat()+labelPaint.textSize/3,
+            labelPaint
         )
     }
 
