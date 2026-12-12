@@ -2,10 +2,15 @@ package com.um.feri.cs.pora.costumview
 
 import android.content.Context
 import android.content.res.TypedArray
-import android.graphics.*
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.min
 
 //Util function
 private fun setTextSizeForWidth(
@@ -41,7 +46,7 @@ class MyClock @JvmOverloads constructor(
     private var circleLabel: String = "" //no data default
 
     private var indicator = 50 //default 50%
-    val indicatorW = 40;
+    val indicatorW = 40
     var speed: Double = 0.0
 
 
@@ -52,9 +57,9 @@ class MyClock @JvmOverloads constructor(
     private val rec2 = RectF() //for indicator
 
     init {
-        setAttribute(attrs!!)
+        attrs?.let { setAttribute(it) }
         speed = 1000.0
-        setFocusable(false)
+        isFocusable = false
         indicator = 50
         circlePaint.color = Color.BLACK
         circlePaint.strokeWidth = 1f
@@ -69,21 +74,20 @@ class MyClock @JvmOverloads constructor(
     }
 
     private fun setAttribute(attrs: AttributeSet) {
-        val a: TypedArray = getContext().getTheme().obtainStyledAttributes(
+        val a: TypedArray = context.theme.obtainStyledAttributes(
             attrs,
             R.styleable.MyClock, 0, 0
         )
         try {
-            circleCol = a.getInteger(R.styleable.MyClock_circleColor, Color.BLACK) //0 is default
-            circleLabel = a.getString(R.styleable.MyClock_circleLabel).toString()
-
+            circleCol = a.getColor(R.styleable.MyClock_circleColor, Color.BLACK)
+            circleLabel = a.getString(R.styleable.MyClock_circleLabel).orEmpty()
         } finally {
             a.recycle()
         }
     }
 
     fun setUnitsOf60ByTime(updatedTime: Long): Boolean {
-        var unit = (updatedTime / (speed*indicator/100) % 60).toInt()
+        var unit = (updatedTime / (speed * indicator / 100) % 60).toInt()
         if (unit > 60) unit = 60
         if (unit == units_of_60) return false
         units_of_60 = unit
@@ -92,17 +96,16 @@ class MyClock @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val eventX = event.x
         val eventY = event.y
-        val mMeasuredWidth: Int = getMeasuredWidth()
-        val mMeasuredHeight: Int = getMeasuredHeight()
-        val d = Math.min(mMeasuredWidth, mMeasuredHeight)
+        val mMeasuredWidth: Int = measuredWidth
+        val mMeasuredHeight: Int = measuredHeight
+        val d = min(mMeasuredWidth, mMeasuredHeight)
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 indicator = (eventY / d * 100).toInt()
                 return true
             }
-            MotionEvent.ACTION_MOVE ->         // path.lineTo(eventX, eventY);
+            MotionEvent.ACTION_MOVE ->
                 indicator = (eventY / d * 100).toInt()
             MotionEvent.ACTION_UP -> indicator = (eventY / d * 100).toInt()
             else -> return false
@@ -116,20 +119,24 @@ class MyClock @JvmOverloads constructor(
 
     //https://stackoverflow.com/questions/12166476/android-canvas-drawtext-set-font-size-from-width
     override fun onDraw(canvas: Canvas) {
-        val mMeasuredWidth: Int = getMeasuredWidth()
-        val mMeasuredHeight: Int = getMeasuredHeight()
+        val mMeasuredWidth: Int = measuredWidth
+        val mMeasuredHeight: Int = measuredHeight
         //calculate center
-        val d = Math.min(mMeasuredWidth, mMeasuredHeight)
+        val d = min(mMeasuredWidth, mMeasuredHeight)
         val px = d / 2
         val py = d / 2
-        val radius = Math.min(px, py) - 4
+        val radius = min(px, py) - 4
         setTextSizeForWidth(labelPaint, radius, circleLabel)
-        rec[(px - radius).toFloat(), (py - radius).toFloat(), (px + radius).toFloat()] = (py
-                + radius).toFloat()
+        rec.set(
+            (px - radius).toFloat(),
+            (py - radius).toFloat(),
+            (px + radius).toFloat(),
+            (py + radius).toFloat()
+        )
         if (units_of_60 < 60) // if not empty circle draw arc
             canvas.drawArc(
                 rec, (-90 + units_of_60 * 6).toFloat(), (
-                        360 - units_of_60 * 6).toFloat(), true, arcPaint!!
+                        360 - units_of_60 * 6).toFloat(), true, arcPaint
             )
         canvas.drawCircle( //draw empty circle
             px.toFloat(),
@@ -143,15 +150,19 @@ class MyClock @JvmOverloads constructor(
             ((indicatorW - 5) / 2).toFloat(),
             arcPaint
         )
-        rec2[(px + radius + 10).toFloat(), (py - radius).toFloat(), (px + radius + 10 + indicatorW).toFloat()] =
+        rec2.set(
+            (px + radius + 10).toFloat(),
+            (py - radius).toFloat(),
+            (px + radius + 10 + indicatorW).toFloat(),
             (py + radius).toFloat()
+        )
         canvas.drawRect(rec2, circlePaint) //draw indicator space
         canvas.drawText( //draw text indicator value percentage
             indicator.toString() + "", (px + radius + 12).toFloat(), py.toFloat(),
             arcPaint
         )
         canvas.drawText( //draw text indicator value percentage
-            circleLabel, px - radius.toFloat()/2, py.toFloat()+labelPaint.textSize/3,
+            circleLabel, px - radius.toFloat() / 2, py.toFloat() + labelPaint.textSize / 3,
             labelPaint
         )
     }
