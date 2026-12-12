@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import kotlin.math.min
 
 class MyClock @JvmOverloads constructor(
@@ -61,6 +62,7 @@ class MyClock @JvmOverloads constructor(
         labelPaint.color = circleColor
         valuePaint.color = circleColor
         isClickable = true
+        updateSpeakableText()
     }
 
     private fun readAttributes(attrs: AttributeSet) {
@@ -159,8 +161,24 @@ class MyClock @JvmOverloads constructor(
         val span = travelBottom - travelTop
         if (span <= 0f) return
         val fraction = ((y - travelTop) / span).coerceIn(0f, 1f)
-        indicator = (fraction * 100).toInt().coerceIn(MIN_INDICATOR, 100)
+        val next = (fraction * 100).toInt().coerceIn(MIN_INDICATOR, 100)
+        if (next == indicator) return
+        indicator = next
+        updateSpeakableText()
         invalidate()
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.contentDescription = contentDescription
+    }
+
+    private fun updateSpeakableText() {
+        contentDescription = if (circleLabel.isEmpty()) {
+            context.getString(R.string.clock_speed, indicator)
+        } else {
+            context.getString(R.string.clock_description, circleLabel, indicator)
+        }
     }
 
     private fun layoutContent(): Boolean {

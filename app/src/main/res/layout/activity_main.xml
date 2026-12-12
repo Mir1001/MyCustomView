@@ -30,6 +30,19 @@
         app:layout_constraintTop_toBottomOf="@id/startStop" />
 
     <com.um.feri.cs.pora.costumview.MyClock
+        android:id="@+id/myClock"
+        android:layout_width="0dp"
+        android:layout_height="180dp"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="24dp"
+        app:circleColor="@android:color/holo_red_dark"
+        app:circleLabel="@string/clock_slow"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/startStop" />
+
+    <com.um.feri.cs.pora.costumview.MyClock
         android:id="@+id/myClock2"
         android:layout_width="0dp"
         android:layout_height="0dp"

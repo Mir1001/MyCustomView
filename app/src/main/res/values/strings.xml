@@ -4,4 +4,6 @@
     <string name="stop_clock">Stop clock</string>
     <string name="clock_slow">Slow</string>
     <string name="clock_fast">Fast</string>
+    <string name="clock_description">%1$s, speed %2$d percent</string>
+    <string name="clock_speed">Clock, speed %1$d percent</string>
 </resources>
