@@ -1,6 +1,6 @@
 <resources>
     <declare-styleable name="MyClock">
         <attr name="circleColor" format="color" />
-        <attr name="circleLabel" format="string"></attr>
+        <attr name="circleLabel" format="string" />
     </declare-styleable>
 </resources>

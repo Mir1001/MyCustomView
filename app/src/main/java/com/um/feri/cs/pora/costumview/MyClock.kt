@@ -1,170 +1,209 @@
 package com.um.feri.cs.pora.costumview
 
 import android.content.Context
-import android.content.res.TypedArray
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.min
 
-//Util function
-private fun setTextSizeForWidth(
-    paint: Paint, desiredWidth: Int,
-    text: String
-) {
-
-    // Pick a reasonably large value for the test. Larger values produce
-    // more accurate results, but may cause problems with hardware
-    // acceleration. But there are workarounds for that, too; refer to
-    // http://stackoverflow.com/questions/6253528/font-size-too-large-to-fit-in-cache
-    val testTextSize = 48f
-
-    // Get the bounds of the text, using our testTextSize.
-    paint.textSize = testTextSize
-    val bounds = Rect()
-    paint.getTextBounds(text, 0, text.length, bounds)
-
-    // Calculate the desired size as a proportion of our testTextSize.
-    val desiredTextSize: Float = testTextSize * desiredWidth / bounds.width()
-
-    // Set the paint for that size.
-    paint.textSize = desiredTextSize
-}
-
 class MyClock @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    //devide circle on 60 parts
-    private var units_of_60 = 15 //default we have 15/60 empty (1/4)
-    private var circleCol = Color.BLACK
-    private var circleLabel: String = "" //no data default
+    // A quarter of the dial starts empty, then the sweep fills as time passes.
+    private var progress = 15.0
+    private var lastUpdateMs = 0L
 
-    private var indicator = 50 //default 50%
-    val indicatorW = 40
-    var speed: Double = 0.0
+    private var circleColor = Color.BLACK
+    private var circleLabel: String = ""
 
+    private var indicator = 50
 
-    private var circlePaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var arcPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var labelPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rec = RectF() //for arc
-    private val rec2 = RectF() //for indicator
+    /** Milliseconds for one full turn when [indicator] is 100. */
+    var speed: Double = 1000.0
 
-    init {
-        attrs?.let { setAttribute(it) }
-        speed = 1000.0
-        isFocusable = false
-        indicator = 50
-        circlePaint.color = Color.BLACK
-        circlePaint.strokeWidth = 1f
-        circlePaint.style = Paint.Style.STROKE
-        arcPaint.color = circleCol
-        arcPaint.strokeWidth = 1f
-        arcPaint.style = Paint.Style.FILL_AND_STROKE
-        setTextSizeForWidth(arcPaint, indicatorW, "100")
-        labelPaint.style = Paint.Style.FILL_AND_STROKE
-        labelPaint.color = Color.GRAY
-        labelPaint.strokeWidth = 1f
+    private val density = resources.displayMetrics.density
+    private val trackWidth = 40f * density
+    private val trackGap = 12f * density
+    private val labelGap = 8f * density
+    private val strokePx = 2f * density
+
+    private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = strokePx
+        color = Color.BLACK
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        textAlign = Paint.Align.CENTER
+    }
+    private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        textAlign = Paint.Align.CENTER
     }
 
-    private fun setAttribute(attrs: AttributeSet) {
-        val a: TypedArray = context.theme.obtainStyledAttributes(
-            attrs,
-            R.styleable.MyClock, 0, 0
-        )
+    private val dialRect = RectF()
+    private val trackRect = RectF()
+    private val arcRect = RectF()
+    private var labelBaseline = 0f
+    private var knobRadius = 0f
+
+    init {
+        attrs?.let { readAttributes(it) }
+        arcPaint.color = circleColor
+        labelPaint.color = circleColor
+        valuePaint.color = circleColor
+        isClickable = true
+    }
+
+    private fun readAttributes(attrs: AttributeSet) {
+        val styled = context.theme.obtainStyledAttributes(attrs, R.styleable.MyClock, 0, 0)
         try {
-            circleCol = a.getColor(R.styleable.MyClock_circleColor, Color.BLACK)
-            circleLabel = a.getString(R.styleable.MyClock_circleLabel).orEmpty()
+            circleColor = styled.getColor(R.styleable.MyClock_circleColor, Color.BLACK)
+            circleLabel = styled.getString(R.styleable.MyClock_circleLabel).orEmpty()
         } finally {
-            a.recycle()
+            styled.recycle()
         }
     }
 
     fun setUnitsOf60ByTime(updatedTime: Long): Boolean {
-        var unit = (updatedTime / (speed * indicator / 100) % 60).toInt()
-        if (unit > 60) unit = 60
-        if (unit == units_of_60) return false
-        units_of_60 = unit
+        val previous = lastUpdateMs
+        lastUpdateMs = updatedTime
+        if (previous == 0L) return false
+        val elapsed = updatedTime - previous
+        // A long gap means the clock was stopped. Do not jump the dial ahead.
+        if (elapsed <= 0L || elapsed > MAX_ELAPSED_MS) return false
+        progress = advanceUnits(progress, elapsed, turnDurationMs())
         invalidate()
         return true
     }
 
+    private fun turnDurationMs(): Double {
+        return speed.coerceAtLeast(1.0) * 100.0 / indicator
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val desired = (200f * density).toInt()
+        setMeasuredDimension(
+            resolveSize(desired, widthMeasureSpec),
+            resolveSize(desired, heightMeasureSpec)
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (!layoutContent()) return
+        val radius = dialRect.width() / 2f - strokePx / 2f
+        val cx = dialRect.centerX()
+        val cy = dialRect.centerY()
+        arcRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
+
+        val sweep = (360.0 - progress * 6.0).toFloat()
+        if (sweep >= 359.9f) {
+            canvas.drawCircle(cx, cy, radius, arcPaint)
+        } else if (sweep > 0f) {
+            canvas.drawArc(arcRect, (-90.0 + progress * 6.0).toFloat(), sweep, true, arcPaint)
+        }
+        canvas.drawCircle(cx, cy, radius, ringPaint)
+        canvas.drawRect(trackRect, ringPaint)
+
+        val travel = trackRect.height() - 2f * knobRadius
+        val knobY = trackRect.top + knobRadius + travel * indicator / 100f
+        canvas.drawCircle(trackRect.centerX(), knobY, knobRadius, arcPaint)
+
+        if (circleLabel.isNotEmpty()) {
+            canvas.drawText(circleLabel, dialRect.centerX(), labelBaseline, labelPaint)
+        }
+        canvas.drawText(indicator.toString(), trackRect.centerX(), labelBaseline, valuePaint)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val eventY = event.y
-        val mMeasuredWidth: Int = measuredWidth
-        val mMeasuredHeight: Int = measuredHeight
-        val d = min(mMeasuredWidth, mMeasuredHeight)
-        when (event.action) {
+        when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                indicator = (eventY / d * 100).toInt()
+                parent?.requestDisallowInterceptTouchEvent(true)
+                moveIndicator(event.y)
                 return true
             }
-            MotionEvent.ACTION_MOVE ->
-                indicator = (eventY / d * 100).toInt()
-            MotionEvent.ACTION_UP -> indicator = (eventY / d * 100).toInt()
-            else -> return false
+            MotionEvent.ACTION_MOVE -> {
+                moveIndicator(event.y)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                moveIndicator(event.y)
+                parent?.requestDisallowInterceptTouchEvent(false)
+                performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return false
+            }
         }
-        if (indicator > 100) indicator = 100
-        if (indicator < 1) indicator = 1
-        invalidate() // Schedules a repaint.
+        return false
+    }
+
+    override fun performClick(): Boolean {
+        return super.performClick()
+    }
+
+    private fun moveIndicator(y: Float) {
+        if (!layoutContent()) return
+        val travelTop = trackRect.top + knobRadius
+        val travelBottom = trackRect.bottom - knobRadius
+        val span = travelBottom - travelTop
+        if (span <= 0f) return
+        val fraction = ((y - travelTop) / span).coerceIn(0f, 1f)
+        indicator = (fraction * 100).toInt().coerceIn(MIN_INDICATOR, 100)
+        invalidate()
+    }
+
+    private fun layoutContent(): Boolean {
+        val inset = strokePx
+        val left = paddingLeft + inset
+        val top = paddingTop + inset
+        val right = width - paddingRight - inset
+        val bottom = height - paddingBottom - inset
+        val availableWidth = right - left
+        val availableHeight = bottom - top
+        if (availableWidth <= 0f || availableHeight <= 0f) return false
+
+        val preferredText = (availableHeight * 0.14f).coerceIn(12f * density, 22f * density)
+        fitText(labelPaint, circleLabel.ifEmpty { " " }, availableWidth * 0.55f, preferredText)
+        fitText(valuePaint, "100", trackWidth, preferredText)
+        val textBlock = maxOf(labelPaint.fontSpacing, valuePaint.fontSpacing) + labelGap
+        val dialSize = min(availableWidth - trackWidth - trackGap, availableHeight - textBlock)
+        if (dialSize <= strokePx * 2) return false
+
+        val groupWidth = dialSize + trackGap + trackWidth
+        val groupLeft = left + (availableWidth - groupWidth) / 2f
+        val groupTop = top + (availableHeight - textBlock - dialSize) / 2f
+        dialRect.set(groupLeft, groupTop, groupLeft + dialSize, groupTop + dialSize)
+        val trackLeft = dialRect.right + trackGap
+        trackRect.set(trackLeft, dialRect.top, trackLeft + trackWidth, dialRect.bottom)
+
+        val textPaint = if (circleLabel.isNotEmpty()) labelPaint else valuePaint
+        labelBaseline = dialRect.bottom + labelGap - textPaint.ascent()
+        knobRadius = min(trackWidth * 0.32f, dialSize / 2f)
         return true
     }
 
-
-    //https://stackoverflow.com/questions/12166476/android-canvas-drawtext-set-font-size-from-width
-    override fun onDraw(canvas: Canvas) {
-        val mMeasuredWidth: Int = measuredWidth
-        val mMeasuredHeight: Int = measuredHeight
-        //calculate center
-        val d = min(mMeasuredWidth, mMeasuredHeight)
-        val px = d / 2
-        val py = d / 2
-        val radius = min(px, py) - 4
-        setTextSizeForWidth(labelPaint, radius, circleLabel)
-        rec.set(
-            (px - radius).toFloat(),
-            (py - radius).toFloat(),
-            (px + radius).toFloat(),
-            (py + radius).toFloat()
-        )
-        if (units_of_60 < 60) // if not empty circle draw arc
-            canvas.drawArc(
-                rec, (-90 + units_of_60 * 6).toFloat(), (
-                        360 - units_of_60 * 6).toFloat(), true, arcPaint
-            )
-        canvas.drawCircle( //draw empty circle
-            px.toFloat(),
-            py.toFloat(),
-            radius.toFloat(),
-            circlePaint
-        )
-
-        canvas.drawCircle( //draw indicator circle
-            (px + radius + 10 + indicatorW / 2).toFloat(), (d * indicator / 100).toFloat(),
-            ((indicatorW - 5) / 2).toFloat(),
-            arcPaint
-        )
-        rec2.set(
-            (px + radius + 10).toFloat(),
-            (py - radius).toFloat(),
-            (px + radius + 10 + indicatorW).toFloat(),
-            (py + radius).toFloat()
-        )
-        canvas.drawRect(rec2, circlePaint) //draw indicator space
-        canvas.drawText( //draw text indicator value percentage
-            indicator.toString() + "", (px + radius + 12).toFloat(), py.toFloat(),
-            arcPaint
-        )
-        canvas.drawText( //draw text indicator value percentage
-            circleLabel, px - radius.toFloat() / 2, py.toFloat() + labelPaint.textSize / 3,
-            labelPaint
-        )
+    private fun fitText(paint: Paint, text: String, maxWidth: Float, preferred: Float) {
+        paint.textSize = preferred
+        if (text.isBlank() || maxWidth <= 0f) return
+        val measured = paint.measureText(text)
+        if (measured > maxWidth) {
+            paint.textSize = preferred * maxWidth / measured
+        }
     }
 
+    companion object {
+        private const val MAX_ELAPSED_MS = 200L
+        private const val MIN_INDICATOR = 1
+    }
 }
