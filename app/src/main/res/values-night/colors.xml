@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="screen_background">#FF121212</color>
+    <color name="button_ink">#FFE8E8E8</color>
+    <color name="button_ink_text">#FF1A1A1A</color>
+</resources>
