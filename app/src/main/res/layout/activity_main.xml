@@ -16,7 +16,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <com.um.feri.cs.pora.costumview.MyClock
+    <com.um.feri.cs.pora.customview.MyClock
         android:id="@+id/myClock1"
         android:layout_width="0dp"
         android:layout_height="180dp"
@@ -29,7 +29,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/startStop" />
 
-    <com.um.feri.cs.pora.costumview.MyClock
+    <com.um.feri.cs.pora.customview.MyClock
         android:id="@+id/myClock2"
         android:layout_width="0dp"
         android:layout_height="0dp"

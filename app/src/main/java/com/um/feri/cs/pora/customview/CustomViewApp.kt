@@ -1,9 +1,9 @@
-package com.um.feri.cs.pora.costumview
+package com.um.feri.cs.pora.customview
 
 import android.app.Application
 import timber.log.Timber
 
-class CostumViewApp : Application() {
+class CustomViewApp : Application() {
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) {

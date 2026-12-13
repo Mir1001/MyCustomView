@@ -1,11 +1,11 @@
-package com.um.feri.cs.pora.costumview
+package com.um.feri.cs.pora.customview
 
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import androidx.appcompat.app.AppCompatActivity
-import com.um.feri.cs.pora.costumview.databinding.ActivityMainBinding
+import com.um.feri.cs.pora.customview.databinding.ActivityMainBinding
 import timber.log.Timber
 
 class MainActivity : AppCompatActivity() {

@@ -1,4 +1,4 @@
-package com.um.feri.cs.pora.costumview
+package com.um.feri.cs.pora.customview
 
 import android.content.Context
 import android.graphics.Canvas

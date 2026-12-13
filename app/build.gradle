@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = 'com.um.feri.cs.pora.costumview'
+    namespace = 'com.um.feri.cs.pora.customview'
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.um.feri.cs.pora.costumview"
+        applicationId = "com.um.feri.cs.pora.customview"
         minSdk = 23
         targetSdk = 34
         versionCode = 1

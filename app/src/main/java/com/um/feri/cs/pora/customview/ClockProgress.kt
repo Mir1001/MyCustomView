@@ -1,4 +1,4 @@
-package com.um.feri.cs.pora.costumview
+package com.um.feri.cs.pora.customview
 
 internal const val CLOCK_UNITS = 60.0
 
